@@ -1,0 +1,5 @@
+defaultProject: project-b00c91ef-01f4-455e-8aa
+defaultDataset: retail_dw
+defaultAssertionDataset: dataform_assertions
+dataformCoreVersion: 3.0.52
+defaultLocation: asia-south1
