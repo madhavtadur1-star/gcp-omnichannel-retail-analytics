@@ -1,0 +1,34 @@
+config {
+  type: "table",
+  description: "Cleaned, deduplicated, partitioned, and clustered omnichannel orders",
+  bigquery: {
+    partitionBy: "order_date",
+    clusterBy: ["city", "category"]
+  },
+  assertions: {
+    uniqueKey: ["order_id"],
+    nonNull: ["order_id", "customer_id", "order_date", "city", "total_amount"]
+  }
+}
+
+SELECT
+  TRIM(order_id) AS order_id,
+  TRIM(customer_id) AS customer_id,
+  COALESCE(
+    SAFE.PARSE_DATE('%Y-%m-%d', TRIM(order_date)),
+    SAFE.PARSE_DATE('%d/%m/%Y', TRIM(order_date))
+  ) AS order_date,
+  INITCAP(TRIM(product)) AS product,
+  INITCAP(TRIM(category)) AS category,
+  CASE
+    WHEN UPPER(TRIM(city)) IN ('BLR', 'BANGALORE', 'BENGALURU') THEN 'Bengaluru'
+    WHEN city IS NULL OR TRIM(city) = '' THEN 'Unknown'
+    ELSE INITCAP(TRIM(city))
+  END AS city,
+  CAST(qty AS INT64) AS qty,
+  CAST(unit_price AS NUMERIC) AS unit_price,
+  CAST(qty AS INT64) * CAST(unit_price AS NUMERIC) AS total_amount,
+  INITCAP(TRIM(order_status)) AS order_status
+FROM `retail_dw.raw_orders`
+WHERE CAST(unit_price AS NUMERIC) > 0
+QUALIFY ROW_NUMBER() OVER (PARTITION BY TRIM(order_id) ORDER BY order_date DESC) = 1
