@@ -46,6 +46,3 @@ Domino 3: Dataform Scheduled Workflow (SQLX + Assertions)
 ├── dashboard.png
 └── README.md
 ```
-![Executive Customer 360 Dashboard](./dashboard.png.png)
-![Dataform Lineage Graph](./dataform_lineage.png.png)
-
