@@ -1,0 +1,50 @@
+config {
+  type: "table",
+  description: "Executive Customer 360 & Churn Risk Mart for Looker Studio"
+}
+
+WITH valid_orders AS (
+  SELECT *
+  FROM ${ref("stg_orders")}
+  WHERE order_status = 'Delivered'
+),
+
+customer_rollup AS (
+  SELECT
+    c.customer_id,
+    c.customer_name,
+    SAFE.PARSE_DATE('%Y-%m-%d', TRIM(c.signup_date)) AS signup_date,
+    c.acquisition_channel,
+    c.loyalty_tier,
+    c.home_city,
+    COUNT(o.order_id) AS total_orders,
+    COALESCE(SUM(o.total_amount), 0) AS lifetime_value,
+    ROUND(COALESCE(AVG(o.total_amount), 0), 2) AS avg_order_value,
+    MAX(o.order_date) AS last_order_date,
+    DATE_DIFF(
+      DATE '2026-11-30',
+      COALESCE(MAX(o.order_date), SAFE.PARSE_DATE('%Y-%m-%d', TRIM(c.signup_date))),
+      DAY
+    ) AS days_since_last_order
+  FROM `retail_dw.customers_master` c
+  LEFT JOIN valid_orders o
+    ON c.customer_id = o.customer_id
+  GROUP BY
+    c.customer_id,
+    c.customer_name,
+    c.signup_date,
+    c.acquisition_channel,
+    c.loyalty_tier,
+    c.home_city
+)
+
+SELECT
+  *,
+  RANK() OVER (ORDER BY lifetime_value DESC) AS customer_rank,
+  CASE
+    WHEN total_orders = 0 OR days_since_last_order > 30 THEN 'High Churn Risk'
+    WHEN days_since_last_order BETWEEN 15 AND 30 THEN 'Medium Risk'
+    ELSE 'Active VIP'
+  END AS retention_segment
+FROM customer_rollup
+ORDER BY lifetime_value DESC
